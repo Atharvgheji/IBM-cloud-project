@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IBM WatsonX — Sequential Investment Analyst Agent</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+      background: #f0f2f5;
+      color: #1f2328;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 0 28px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+      border-bottom: 2px solid #3b82d4;
+    }
+    .header-logo { display: flex; align-items: center; gap: 10px; }
+    .header-logo svg { width: 34px; height: 34px; }
+    .header-title { font-size: 16px; font-weight: 700; letter-spacing: 0.02em; }
+    .header-badge {
+      font-size: 11px; background: #3b82d4; color: #fff;
+      border-radius: 4px; padding: 2px 8px; font-weight: 600; margin-left: 6px;
+    }
+    .header-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+    .header-time { font-size: 12px; color: #94a3b8; }
+    .live-dot {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 12px; color: #4ade80;
+    }
+    .live-dot::before {
+      content: ''; width: 7px; height: 7px; border-radius: 50%;
+      background: #4ade80; display: block;
+    }
+
+    /* ── Layout ── */
+    .page-body {
+      flex: 1;
+      max-width: 1280px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 28px 24px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* ── Page title row ── */
+    .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .page-header h1 { font-size: 22px; font-weight: 800; color: #0f172a; }
+    .page-header p { font-size: 13px; color: #57606a; margin-top: 4px; max-width: 680px; line-height: 1.6; }
+    .tag-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .tag {
+      font-size: 11px; font-weight: 600; border-radius: 4px;
+      padding: 3px 9px; border: 1px solid;
+    }
+    .tag-blue  { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .tag-green { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+    .tag-amber { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+
+    /* ── Section helpers ── */
+    .section-heading {
+      font-size: 13px; font-weight: 700; color: #0f172a;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+    }
+    .section-heading .dot { width: 8px; height: 8px; border-radius: 50%; background: #3b82d4; flex-shrink: 0; }
+
+    /* ── User Input Panel ── */
+    .input-panel {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 22px 24px;
+    }
+    .input-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+    }
+    .input-field { display: flex; flex-direction: column; gap: 5px; }
+    .input-label { font-size: 11px; font-weight: 700; color: #57606a; text-transform: uppercase; letter-spacing: 0.05em; }
+    .input-value {
+      font-size: 13px; font-weight: 600; color: #0f172a;
+      background: #f7f8fa; border: 1px solid #e5e7eb;
+      border-radius: 6px; padding: 8px 12px;
+    }
+
+    /* ── Pipeline ── */
+    .pipeline-section {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 22px 24px;
+    }
+    .pipeline {
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .pipeline-step {
+      flex: 1;
+      min-width: 130px;
+      background: #f7f8fa;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 14px 12px 12px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .pipeline-step.active { border-color: #3b82d4; background: #eff6ff; }
+    .pipeline-step.done   { border-color: #22c55e; background: #f0fdf4; }
+
+    .pipeline-arrow {
+      display: flex; align-items: center;
+      padding: 0 5px; flex-shrink: 0;
+    }
+    .pipeline-arrow svg { width: 18px; height: 18px; color: #94a3b8; }
+
+    .step-num {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: #e2e8f0; color: #475569;
+      font-size: 11px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .pipeline-step.done   .step-num { background: #22c55e; color: #fff; }
+    .pipeline-step.active .step-num { background: #3b82d4; color: #fff; }
+
+    .step-label { font-size: 12px; font-weight: 700; color: #1f2328; }
+    .step-desc  { font-size: 10px; color: #57606a; line-height: 1.4; }
+    .step-status {
+      font-size: 10px; font-weight: 600; border-radius: 3px;
+      padding: 1px 6px; align-self: flex-start; margin-top: 2px;
+    }
+    .status-done    { background: #dcfce7; color: #166534; }
+    .status-active  { background: #dbeafe; color: #1d4ed8; }
+    .status-pending { background: #f1f5f9; color: #64748b; }
+
+    /* ── KPI Grid ── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 14px;
+    }
+    .kpi-card {
+      background: #fff; border: 1px solid #e5e7eb;
+      border-radius: 8px; padding: 16px 18px;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .kpi-label { font-size: 11px; font-weight: 600; color: #57606a; text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 22px; font-weight: 800; color: #0f172a; }
+    .kpi-sub   { font-size: 12px; }
+    .up      { color: #16a34a; }
+    .down    { color: #dc2626; }
+    .neutral { color: #57606a; }
+
+    /* ── Columns ── */
+    .two-col   { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+    @media (max-width: 860px) { .two-col, .three-col { grid-template-columns: 1fr; } }
+
+    /* ── Panel ── */
+    .panel {
+      background: #fff; border: 1px solid #e5e7eb;
+      border-radius: 10px; padding: 20px 22px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .panel-title { font-size: 13px; font-weight: 700; color: #0f172a; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    /* ── Tables ── */
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .data-table th {
+      text-align: left; font-size: 11px; font-weight: 700; color: #57606a;
+      text-transform: uppercase; letter-spacing: 0.04em;
+      border-bottom: 2px solid #e5e7eb; padding: 6px 10px;
+    }
+    .data-table td { padding: 9px 10px; border-bottom: 1px solid #f1f5f9; color: #1f2328; vertical-align: top; }
+    .data-table tr:last-child td { border-bottom: none; }
+    .data-table .hl { font-weight: 700; color: #0f172a; }
+    .good { color: #16a34a; font-weight: 600; }
+    .warn { color: #d97706; font-weight: 600; }
+    .bad  { color: #dc2626; font-weight: 600; }
+
+    /* ── Stock chart ── */
+    .chart-area { width: 100%; overflow: hidden; }
+
+    /* ── Risk bars ── */
+    .risk-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 0; border-bottom: 1px solid #f1f5f9;
+    }
+    .risk-item:last-child { border-bottom: none; }
+    .risk-label { flex: 1; font-size: 12px; color: #1f2328; }
+    .risk-bar-wrap { width: 90px; height: 8px; background: #f1f5f9; border-radius: 4px; overflow: hidden; }
+    .risk-bar { height: 100%; border-radius: 4px; }
+    .risk-low  { background: #22c55e; }
+    .risk-med  { background: #f59e0b; }
+    .risk-high { background: #ef4444; }
+    .risk-score { font-size: 12px; font-weight: 700; min-width: 28px; text-align: right; }
+
+    /* ── Sentiment ── */
+    .sentiment-row {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 13px; padding: 7px 0; border-bottom: 1px solid #f1f5f9;
+    }
+    .sentiment-row:last-child { border-bottom: none; }
+    .sent-source { flex: 1; color: #57606a; font-size: 12px; }
+    .sent-badge { font-size: 11px; font-weight: 600; border-radius: 4px; padding: 2px 8px; }
+    .sent-bull { background: #dcfce7; color: #166534; }
+    .sent-bear { background: #fee2e2; color: #991b1b; }
+    .sent-neut { background: #f1f5f9; color: #475569; }
+    .sent-conf { font-size: 11px; color: #94a3b8; }
+
+    /* ── Competitor bar ── */
+    .bench-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 12px;
+    }
+    .bench-row:last-child { border-bottom: none; }
+    .bench-name { width: 80px; font-weight: 600; color: #0f172a; }
+    .bench-bar-wrap { flex: 1; height: 10px; background: #f1f5f9; border-radius: 5px; overflow: hidden; }
+    .bench-bar { height: 100%; border-radius: 5px; background: #3b82d4; }
+    .bench-bar.hi { background: #0ea5e9; }
+    .bench-val { width: 52px; text-align: right; font-weight: 700; color: #0f172a; }
+
+    /* ── Recommendation banner ── */
+    .rec-banner {
+      border-radius: 10px; padding: 22px 26px;
+      display: flex; align-items: flex-start; gap: 18px;
+      border: 2px solid #22c55e; background: #f0fdf4;
+    }
+    .rec-verdict {
+      font-size: 32px; font-weight: 900; color: #166534;
+      background: #dcfce7; border-radius: 8px;
+      padding: 10px 20px; flex-shrink: 0; text-align: center; line-height: 1.2;
+    }
+    .rec-verdict span { display: block; font-size: 11px; font-weight: 600; color: #16a34a; margin-top: 2px; }
+    .rec-body { flex: 1; }
+    .rec-body h3 { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 8px; }
+    .rec-body p { font-size: 13px; color: #374151; line-height: 1.7; }
+    .rec-meta { display: flex; gap: 16px; margin-top: 12px; flex-wrap: wrap; }
+    .rec-meta-item { font-size: 12px; }
+    .rec-meta-item strong { color: #0f172a; font-weight: 700; }
+    .rec-meta-item span  { color: #57606a; }
+
+    /* ── Investment plan ── */
+    .plan-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px;
+    }
+    .plan-card {
+      background: #f7f8fa; border: 1px solid #e5e7eb; border-radius: 8px;
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .plan-step   { font-size: 10px; font-weight: 700; color: #3b82d4; text-transform: uppercase; letter-spacing: 0.05em; }
+    .plan-action { font-size: 13px; font-weight: 700; color: #0f172a; }
+    .plan-detail { font-size: 12px; color: #57606a; line-height: 1.5; }
+
+    /* ── Disclaimer ── */
+    .disclaimer {
+      background: #fffbeb; border: 1px solid #fde68a;
+      border-radius: 8px; padding: 14px 18px;
+      font-size: 12px; color: #78350f; line-height: 1.6;
+    }
+    .disclaimer strong { color: #92400e; }
+
+    /* ── Agent Chat ── */
+    .chat-panel {
+      background: #fff; border: 1px solid #e5e7eb;
+      border-radius: 10px; overflow: hidden;
+      display: flex; flex-direction: column;
+      height: 560px;
+    }
+    .chat-panel-header {
+      background: #0f172a; color: #fff;
+      padding: 13px 20px; font-size: 14px; font-weight: 700;
+      display: flex; align-items: center; gap: 10px;
+      flex-shrink: 0;
+    }
+    .chat-panel-header .badge {
+      background: #3b82d4; font-size: 10px; border-radius: 3px; padding: 2px 6px; font-weight: 600;
+    }
+    #root { flex: 1; overflow: hidden; }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center; font-size: 12px; color: #57606a;
+      border-top: 1px solid #e5e7eb; padding: 14px 24px; background: #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── Header ── -->
+  <header>
+    <div class="header-logo">
+      <svg viewBox="0 0 34 34" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect width="34" height="34" rx="5" fill="#3b82d4"/>
+        <text x="50%" y="23" dominant-baseline="auto" text-anchor="middle"
+              font-family="'Segoe UI',sans-serif" font-size="13" font-weight="700" fill="#fff">IBM</text>
+      </svg>
+      <span class="header-title">WatsonX Orchestrate</span>
+      <span class="header-badge">Sequential Task Agent</span>
+    </div>
+    <div class="header-right">
+      <span class="live-dot">Live Analysis</span>
+      <span class="header-time">Investment Analyst · au-syd</span>
+    </div>
+  </header>
+
+  <div class="page-body">
+
+    <!-- ── Page Header ── -->
+    <div class="page-header">
+      <div>
+        <h1>Investment Analyst Agent — Apple Inc. (AAPL)</h1>
+        <p>Hello! I'm your <strong>Investment Analyst Agent</strong>, powered by IBM WatsonX Orchestrate. Below is a structured investment report for <strong>Apple Inc. (AAPL)</strong> based on a long‑term, medium‑risk profile with an investment of ₹1,00,000.</p>
+        <div class="tag-row">
+          <span class="tag tag-blue">Long-Term Horizon</span>
+          <span class="tag tag-amber">Medium Risk</span>
+          <span class="tag tag-green">Capital Appreciation</span>
+          <span class="tag tag-blue">₹1,00,000 Investment</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── User Input Summary ── -->
+    <div class="input-panel">
+      <div class="section-heading"><span class="dot"></span>User Investment Profile</div>
+      <div class="input-grid">
+        <div class="input-field">
+          <span class="input-label">Company</span>
+          <span class="input-value">Apple Inc.</span>
+        </div>
+        <div class="input-field">
+          <span class="input-label">Stock Symbol</span>
+          <span class="input-value">AAPL (NASDAQ)</span>
+        </div>
+        <div class="input-field">
+          <span class="input-label">Investment Horizon</span>
+          <span class="input-value">Long-Term (≥ 5 Years)</span>
+        </div>
+        <div class="input-field">
+          <span class="input-label">Risk Appetite</span>
+          <span class="input-value">Medium</span>
+        </div>
+        <div class="input-field">
+          <span class="input-label">Investment Goal</span>
+          <span class="input-value">Capital Appreciation</span>
+        </div>
+        <div class="input-field">
+          <span class="input-label">Investment Amount</span>
+          <span class="input-value">₹1,00,000</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Sequential Pipeline ── -->
+    <div class="pipeline-section">
+      <div class="section-heading"><span class="dot"></span>Agent Pipeline — 8 Sequential Tasks</div>
+      <div class="pipeline">
+
+        <div class="pipeline-step done">
+          <div class="step-num">1</div>
+          <div class="step-label">Financial Analysis</div>
+          <div class="step-desc">Analyse company financial performance — revenue, income, margins, cash flow.</div>
+          <span class="step-status status-done">Completed</span>
+        </div>
+        <div class="pipeline-arrow">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10h12M12 6l4 4-4 4"/></svg>
+        </div>
+
+        <div class="pipeline-step done">
+          <div class="step-num">2</div>
+          <div class="step-label">Key Metrics</div>
+          <div class="step-desc">Extract EPS, P/E, ROE, D/E Ratio, Revenue, Net Profit, and margins.</div>
+          <span class="step-status status-done">Completed</span>
+        </div>
+        <div class="pipeline-arrow">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10h12M12 6l4 4-4 4"/></svg>
+        </div>
+
+        <div class="pipeline-step done">
+          <div class="step-num">3</div>
+          <div class="step-label">Competitor Comparison</div>
+          <div class="step-desc">Benchmark AAPL vs MSFT, GOOGL, META, Samsung in the same sector.</div>
+          <span class="step-status status-done">Completed</span>
+        </div>
+        <div class="pipeline-arrow">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10h12M12 6l4 4-4 4"/></svg>
+        </div>
+
+        <div class="pipeline-step done">
+          <div class="step-num">4</div>
+          <div class="step-label">Market Trends</div>
+          <div class="step-desc">Evaluate analyst consensus, social sentiment, news, and target price.</div>
+          <span class="step-status status-done">Completed</span>
+        </div>
+        <div class="pipeline-arrow">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10h12M12 6l4 4-4 4"/></svg>
+        </div>
+
+        <div class="pipeline-step done">
+          <div class="step-num">5</div>
+          <div class="step-label">Risk Assessment</div>
+          <div class="step-desc">Identify revenue concentration, regulatory, macro, supply chain, FX risks.</div>
+          <span class="step-status status-done">Completed</span>
+        </div>
+        <div class="pipeline-arrow">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10h12M12 6l4 4-4 4"/></svg>
+        </div>
+
+        <div class="pipeline-step done">
+          <div class="step-num">6</div>
+          <div class="step-label">Future Outlook</div>
+          <div class="step-desc">CAGR projections, EPS forecasts, FCF outlook 2024–2028.</div>
+          <span class="step-status status-done">Completed</span>
+        </div>
+        <div class="pipeline-arrow">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10h12M12 6l4 4-4 4"/></svg>
+        </div>
+
+        <div class="pipeline-step done">
+          <div class="step-num">7</div>
+          <div class="step-label">Report Generation</div>
+          <div class="step-desc">Synthesise all signals into a structured report via IBM Granite.</div>
+          <span class="step-status status-done">Completed</span>
+        </div>
+        <div class="pipeline-arrow">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10h12M12 6l4 4-4 4"/></svg>
+        </div>
+
+        <div class="pipeline-step active">
+          <div class="step-num">8</div>
+          <div class="step-label">Buy / Hold / Sell</div>
+          <div class="step-desc">Final verdict with target price, stop-loss, horizon, and confidence score.</div>
+          <span class="step-status status-active">In Progress</span>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── 1. Company Overview ── -->
+    <div class="section-heading" style="margin-bottom:0"><span class="dot"></span>1 · Company Overview — Apple Inc. (AAPL)</div>
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Market Cap</div>
+        <div class="kpi-value">$2.7T</div>
+        <div class="kpi-sub neutral">World's largest</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Share Price</div>
+        <div class="kpi-value">$175</div>
+        <div class="kpi-sub neutral">≈ ₹14,500 (Oct 2023)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Dividend Yield</div>
+        <div class="kpi-value">0.55%</div>
+        <div class="kpi-sub up">+10% YoY div. growth</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Sector</div>
+        <div class="kpi-value" style="font-size:14px;margin-top:4px">Technology</div>
+        <div class="kpi-sub neutral">Consumer Electronics</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Revenue Mix</div>
+        <div class="kpi-value" style="font-size:14px;margin-top:4px">70 / 30</div>
+        <div class="kpi-sub neutral">Hardware / Services</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Free Cash Flow</div>
+        <div class="kpi-value">$90B</div>
+        <div class="kpi-sub up">+2.3% YoY (FY2023)</div>
+      </div>
+    </div>
+
+    <!-- ── 2. Financial Performance + Chart ── -->
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-title">2 · Financial Performance — FY 2022 vs FY 2023</div>
+        <table class="data-table">
+          <thead>
+            <tr><th>Metric (FY 2023)</th><th>FY 2023</th><th>FY 2022</th><th>YoY %</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="hl">Revenue</td><td>$383.3B</td><td>$394.3B</td><td class="down">−2.8%</td></tr>
+            <tr><td class="hl">Net Income</td><td>$99.8B</td><td>$94.7B</td><td class="good">+5.4%</td></tr>
+            <tr><td class="hl">Operating Margin</td><td>30.5%</td><td>28.9%</td><td class="good">+1.6 pp</td></tr>
+            <tr><td class="hl">EPS (Diluted)</td><td>$6.11</td><td>$5.88</td><td class="good">+3.9%</td></tr>
+            <tr><td class="hl">Free Cash Flow</td><td>$90.0B</td><td>$88.0B</td><td class="good">+2.3%</td></tr>
+            <tr><td class="hl">Cash &amp; ST Investments</td><td>$62.0B</td><td>$48.0B</td><td class="good">+29%</td></tr>
+            <tr><td class="hl">Total Debt</td><td>$98.9B</td><td>$109.5B</td><td class="good">−9.7%</td></tr>
+          </tbody>
+        </table>
+        <p style="font-size:11px;color:#57606a;line-height:1.5;">Revenue dip driven by iPhone slowdown, offset by robust Services growth (+8%) and Wearables (+5%).</p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Revenue vs Net Income — 4 Quarters FY2023 (AAPL, $B)</div>
+        <div class="chart-area">
+          <svg viewBox="0 0 460 210" width="100%" xmlns="http://www.w3.org/2000/svg">
+            <line x1="44" y1="10" x2="44" y2="162" stroke="#e5e7eb" stroke-width="1"/>
+            <line x1="44" y1="162" x2="455" y2="162" stroke="#e5e7eb" stroke-width="1"/>
+            <line x1="44" y1="122" x2="455" y2="122" stroke="#f1f5f9" stroke-width="1" stroke-dasharray="3,3"/>
+            <line x1="44" y1="82"  x2="455" y2="82"  stroke="#f1f5f9" stroke-width="1" stroke-dasharray="3,3"/>
+            <line x1="44" y1="42"  x2="455" y2="42"  stroke="#f1f5f9" stroke-width="1" stroke-dasharray="3,3"/>
+            <text x="38" y="166" text-anchor="end" font-size="9" fill="#94a3b8">0</text>
+            <text x="38" y="126" text-anchor="end" font-size="9" fill="#94a3b8">30</text>
+            <text x="38" y="86"  text-anchor="end" font-size="9" fill="#94a3b8">60</text>
+            <text x="38" y="46"  text-anchor="end" font-size="9" fill="#94a3b8">90</text>
+            <rect x="60"  y="59"  width="30" height="103" rx="3" fill="#3b82d4" opacity="0.85"/>
+            <rect x="94"  y="120" width="30" height="42"  rx="3" fill="#7c5cd8" opacity="0.85"/>
+            <rect x="160" y="52"  width="30" height="110" rx="3" fill="#3b82d4" opacity="0.85"/>
+            <rect x="194" y="115" width="30" height="47"  rx="3" fill="#7c5cd8" opacity="0.85"/>
+            <rect x="260" y="44"  width="30" height="118" rx="3" fill="#3b82d4" opacity="0.85"/>
+            <rect x="294" y="110" width="30" height="52"  rx="3" fill="#7c5cd8" opacity="0.85"/>
+            <rect x="360" y="35"  width="30" height="127" rx="3" fill="#3b82d4" opacity="0.85"/>
+            <rect x="394" y="102" width="30" height="60"  rx="3" fill="#7c5cd8" opacity="0.85"/>
+            <text x="90"  y="178" text-anchor="middle" font-size="10" fill="#57606a">Q1 FY23</text>
+            <text x="190" y="178" text-anchor="middle" font-size="10" fill="#57606a">Q2 FY23</text>
+            <text x="290" y="178" text-anchor="middle" font-size="10" fill="#57606a">Q3 FY23</text>
+            <text x="390" y="178" text-anchor="middle" font-size="10" fill="#57606a">Q4 FY23</text>
+            <text x="75"  y="56"  text-anchor="middle" font-size="9" fill="#3b82d4" font-weight="600">$89B</text>
+            <text x="109" y="117" text-anchor="middle" font-size="9" fill="#7c5cd8" font-weight="600">$24B</text>
+            <text x="175" y="49"  text-anchor="middle" font-size="9" fill="#3b82d4" font-weight="600">$94B</text>
+            <text x="209" y="112" text-anchor="middle" font-size="9" fill="#7c5cd8" font-weight="600">$26B</text>
+            <text x="275" y="41"  text-anchor="middle" font-size="9" fill="#3b82d4" font-weight="600">$99B</text>
+            <text x="309" y="107" text-anchor="middle" font-size="9" fill="#7c5cd8" font-weight="600">$28B</text>
+            <text x="375" y="32"  text-anchor="middle" font-size="9" fill="#3b82d4" font-weight="600">$108B</text>
+            <text x="409" y="99"  text-anchor="middle" font-size="9" fill="#7c5cd8" font-weight="600">$33B</text>
+            <rect x="48" y="192" width="8" height="8" rx="2" fill="#3b82d4"/>
+            <text x="60" y="200" font-size="10" fill="#57606a">Revenue</text>
+            <rect x="110" y="192" width="8" height="8" rx="2" fill="#7c5cd8"/>
+            <text x="122" y="200" font-size="10" fill="#57606a">Net Income</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 3. Ratios + Competitor ── -->
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-title">3 · Key Financial Ratios — TTM</div>
+        <table class="data-table">
+          <thead>
+            <tr><th>Ratio</th><th>Value</th><th>Benchmark</th><th>Signal</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="hl">P/E (TTM)</td><td>28.1×</td><td>~24× hist.</td><td class="warn">Slightly High</td></tr>
+            <tr><td class="hl">PEG Ratio</td><td>1.5</td><td>1.0 ideal</td><td class="warn">Elevated</td></tr>
+            <tr><td class="hl">Price / Sales</td><td>7.0×</td><td>3–5× peers</td><td class="warn">Premium</td></tr>
+            <tr><td class="hl">EV / EBITDA</td><td>21.5×</td><td>16–22× large-cap</td><td class="good">In Range</td></tr>
+            <tr><td class="hl">ROE</td><td>175%</td><td>22% sector avg</td><td class="good">Exceptional</td></tr>
+            <tr><td class="hl">ROA</td><td>21%</td><td>~12% peers</td><td class="good">Strong</td></tr>
+            <tr><td class="hl">Current Ratio</td><td>1.07</td><td>1.5 avg</td><td class="warn">Adequate</td></tr>
+            <tr><td class="hl">Debt / Equity</td><td>1.5×</td><td>0.9× sector</td><td class="warn">Elevated</td></tr>
+            <tr><td class="hl">Dividend Yield</td><td>0.55%</td><td>—</td><td class="good">Stable +10%/yr</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">4 · Competitor Comparison (FY 2023)</div>
+        <div style="font-size:11px;font-weight:700;color:#57606a;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">Net Profit Margin (%)</div>
+        <div class="bench-row">
+          <span class="bench-name">AAPL ★</span>
+          <div class="bench-bar-wrap"><div class="bench-bar hi" style="width:77%"></div></div>
+          <span class="bench-val">25.3%</span>
+        </div>
+        <div class="bench-row">
+          <span class="bench-name">MSFT</span>
+          <div class="bench-bar-wrap"><div class="bench-bar" style="width:100%"></div></div>
+          <span class="bench-val">34.1%</span>
+        </div>
+        <div class="bench-row">
+          <span class="bench-name">GOOGL</span>
+          <div class="bench-bar-wrap"><div class="bench-bar" style="width:73%"></div></div>
+          <span class="bench-val">24.0%</span>
+        </div>
+        <div class="bench-row">
+          <span class="bench-name">META</span>
+          <div class="bench-bar-wrap"><div class="bench-bar" style="width:99%"></div></div>
+          <span class="bench-val">33.9%</span>
+        </div>
+        <div class="bench-row">
+          <span class="bench-name">Samsung</span>
+          <div class="bench-bar-wrap"><div class="bench-bar" style="width:22%"></div></div>
+          <span class="bench-val">7.2%</span>
+        </div>
+        <div style="font-size:11px;font-weight:700;color:#57606a;text-transform:uppercase;letter-spacing:.04em;margin:10px 0 6px;">P/E Ratio</div>
+        <div class="bench-row">
+          <span class="bench-name">AAPL ★</span>
+          <div class="bench-bar-wrap"><div class="bench-bar hi" style="width:85%"></div></div>
+          <span class="bench-val">28.1×</span>
+        </div>
+        <div class="bench-row">
+          <span class="bench-name">MSFT</span>
+          <div class="bench-bar-wrap"><div class="bench-bar" style="width:100%"></div></div>
+          <span class="bench-val">33.0×</span>
+        </div>
+        <div class="bench-row">
+          <span class="bench-name">GOOGL</span>
+          <div class="bench-bar-wrap"><div class="bench-bar" style="width:80%"></div></div>
+          <span class="bench-val">26.5×</span>
+        </div>
+        <div class="bench-row">
+          <span class="bench-name">META</span>
+          <div class="bench-bar-wrap"><div class="bench-bar" style="width:61%"></div></div>
+          <span class="bench-val">20.2×</span>
+        </div>
+        <div class="bench-row">
+          <span class="bench-name">Samsung</span>
+          <div class="bench-bar-wrap"><div class="bench-bar" style="width:39%"></div></div>
+          <span class="bench-val">12.8×</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 5. Sentiment + Risk ── -->
+    <div class="two-col">
+
+      <div class="panel">
+        <div class="panel-title">5 · Market Sentiment &amp; Trends — Oct 2023</div>
+        <div class="sentiment-row">
+          <span class="sent-source">Analyst Consensus (30 analysts)</span>
+          <span class="sent-badge sent-bull">Bullish</span>
+          <span class="sent-conf">70% Buy</span>
+        </div>
+        <div class="sentiment-row">
+          <span class="sent-source">Bloomberg — iPhone 15 Launch (APAC)</span>
+          <span class="sent-badge sent-bull">Bullish</span>
+          <span class="sent-conf">92% conf.</span>
+        </div>
+        <div class="sentiment-row">
+          <span class="sent-source">Reuters — Services Expansion</span>
+          <span class="sent-badge sent-bull">Bullish</span>
+          <span class="sent-conf">88% conf.</span>
+        </div>
+        <div class="sentiment-row">
+          <span class="sent-source">Earnings Call Q4 2023</span>
+          <span class="sent-badge sent-bull">Bullish</span>
+          <span class="sent-conf">79% conf.</span>
+        </div>
+        <div class="sentiment-row">
+          <span class="sent-source">SEC 10-Q Filing</span>
+          <span class="sent-badge sent-neut">Neutral</span>
+          <span class="sent-conf">68% conf.</span>
+        </div>
+        <div class="sentiment-row">
+          <span class="sent-source">Reddit r/investing &amp; StockTwits</span>
+          <span class="sent-badge sent-bull">Bullish</span>
+          <span class="sent-conf">Short interest ~0.5%</span>
+        </div>
+        <div class="sentiment-row">
+          <span class="sent-source">EU / US Regulatory (App Store)</span>
+          <span class="sent-badge sent-bear">Bearish</span>
+          <span class="sent-conf">Watchlist</span>
+        </div>
+        <div class="sentiment-row">
+          <span class="sent-source">Macro — Fed Rate Outlook</span>
+          <span class="sent-badge sent-neut">Neutral</span>
+          <span class="sent-conf">65% conf.</span>
+        </div>
+        <div style="margin-top:4px;padding:10px 12px;background:#f0fdf4;border-radius:6px;border:1px solid #bbf7d0;">
+          <span style="font-size:13px;font-weight:700;color:#166534;">Median Target: US$210 &nbsp;≈ ₹17,300</span>
+          <span style="font-size:12px;color:#16a34a;margin-left:8px;">~20% upside from $175</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">6 · Risk Assessment (Medium Risk Profile)</div>
+        <div class="risk-item">
+          <span class="risk-label">Revenue Concentration (iPhone &gt;50%)</span>
+          <div class="risk-bar-wrap"><div class="risk-bar risk-high" style="width:72%"></div></div>
+          <span class="risk-score" style="color:#ef4444">72</span>
+        </div>
+        <div class="risk-item">
+          <span class="risk-label">Regulatory / Antitrust (EU &amp; US)</span>
+          <div class="risk-bar-wrap"><div class="risk-bar risk-high" style="width:68%"></div></div>
+          <span class="risk-score" style="color:#ef4444">68</span>
+        </div>
+        <div class="risk-item">
+          <span class="risk-label">Macroeconomic Headwinds</span>
+          <div class="risk-bar-wrap"><div class="risk-bar risk-med" style="width:55%"></div></div>
+          <span class="risk-score" style="color:#d97706">55</span>
+        </div>
+        <div class="risk-item">
+          <span class="risk-label">Supply Chain / Geopolitics (China / Taiwan)</span>
+          <div class="risk-bar-wrap"><div class="risk-bar risk-med" style="width:60%"></div></div>
+          <span class="risk-score" style="color:#d97706">60</span>
+        </div>
+        <div class="risk-item">
+          <span class="risk-label">Currency Fluctuations (USD strength)</span>
+          <div class="risk-bar-wrap"><div class="risk-bar risk-med" style="width:48%"></div></div>
+          <span class="risk-score" style="color:#d97706">48</span>
+        </div>
+        <div class="risk-item">
+          <span class="risk-label">Valuation Premium Risk</span>
+          <div class="risk-bar-wrap"><div class="risk-bar risk-med" style="width:58%"></div></div>
+          <span class="risk-score" style="color:#d97706">58</span>
+        </div>
+        <div class="risk-item">
+          <span class="risk-label">Liquidity Risk</span>
+          <div class="risk-bar-wrap"><div class="risk-bar risk-low" style="width:22%"></div></div>
+          <span class="risk-score" style="color:#16a34a">22</span>
+        </div>
+        <div class="risk-item">
+          <span class="risk-label">Earnings Miss Probability</span>
+          <div class="risk-bar-wrap"><div class="risk-bar risk-low" style="width:25%"></div></div>
+          <span class="risk-score" style="color:#16a34a">25</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 7. Future Outlook ── -->
+    <div class="panel">
+      <div class="panel-title">7 · Future Outlook — EPS &amp; FCF Projections (FY2023–FY2027E)</div>
+      <div class="chart-area">
+        <svg viewBox="0 0 900 210" width="100%" xmlns="http://www.w3.org/2000/svg">
+          <line x1="60" y1="10" x2="60" y2="165" stroke="#e5e7eb" stroke-width="1"/>
+          <line x1="60" y1="165" x2="890" y2="165" stroke="#e5e7eb" stroke-width="1"/>
+          <line x1="60" y1="125" x2="890" y2="125" stroke="#f1f5f9" stroke-width="1" stroke-dasharray="4,3"/>
+          <line x1="60" y1="85"  x2="890" y2="85"  stroke="#f1f5f9" stroke-width="1" stroke-dasharray="4,3"/>
+          <line x1="60" y1="45"  x2="890" y2="45"  stroke="#f1f5f9" stroke-width="1" stroke-dasharray="4,3"/>
+          <text x="52" y="169" text-anchor="end" font-size="9" fill="#94a3b8">$5.5</text>
+          <text x="52" y="129" text-anchor="end" font-size="9" fill="#94a3b8">$6.0</text>
+          <text x="52" y="89"  text-anchor="end" font-size="9" fill="#94a3b8">$6.5</text>
+          <text x="52" y="49"  text-anchor="end" font-size="9" fill="#94a3b8">$7.0</text>
+          <text x="118"  y="182" text-anchor="middle" font-size="10" fill="#57606a">FY2023</text>
+          <text x="284"  y="182" text-anchor="middle" font-size="10" fill="#57606a">FY2024E</text>
+          <text x="450"  y="182" text-anchor="middle" font-size="10" fill="#57606a">FY2025E</text>
+          <text x="616"  y="182" text-anchor="middle" font-size="10" fill="#57606a">FY2026E</text>
+          <text x="782"  y="182" text-anchor="middle" font-size="10" fill="#57606a">FY2027E</text>
+          <!-- EPS line (blue) -->
+          <polyline points="118,145 284,130 450,112 616,90 782,68"
+            fill="none" stroke="#3b82d4" stroke-width="2.5" stroke-linejoin="round"/>
+          <circle cx="118" cy="145" r="4" fill="#3b82d4"/>
+          <circle cx="284" cy="130" r="4" fill="#3b82d4"/>
+          <circle cx="450" cy="112" r="4" fill="#3b82d4"/>
+          <circle cx="616" cy="90"  r="4" fill="#3b82d4"/>
+          <circle cx="782" cy="68"  r="4" fill="#3b82d4"/>
+          <text x="118" y="140" text-anchor="middle" font-size="9" fill="#3b82d4" font-weight="600">$6.11</text>
+          <text x="284" y="125" text-anchor="middle" font-size="9" fill="#3b82d4" font-weight="600">$6.51</text>
+          <text x="450" y="107" text-anchor="middle" font-size="9" fill="#3b82d4" font-weight="600">$6.94</text>
+          <text x="616" y="85"  text-anchor="middle" font-size="9" fill="#3b82d4" font-weight="600">$7.41</text>
+          <text x="782" y="63"  text-anchor="middle" font-size="9" fill="#3b82d4" font-weight="600">$7.90</text>
+          <!-- FCF line (green dashed) -->
+          <polyline points="118,152 284,142 450,128 616,112 782,94"
+            fill="none" stroke="#22c55e" stroke-width="2" stroke-dasharray="6,3" stroke-linejoin="round"/>
+          <circle cx="118" cy="152" r="3" fill="#22c55e"/>
+          <circle cx="284" cy="142" r="3" fill="#22c55e"/>
+          <circle cx="450" cy="128" r="3" fill="#22c55e"/>
+          <circle cx="616" cy="112" r="3" fill="#22c55e"/>
+          <circle cx="782" cy="94"  r="3" fill="#22c55e"/>
+          <!-- Legend -->
+          <rect x="65" y="194" width="8" height="8" rx="2" fill="#3b82d4"/>
+          <text x="78" y="202" font-size="10" fill="#57606a">EPS CAGR ~6–7%</text>
+          <line x1="185" y1="198" x2="201" y2="198" stroke="#22c55e" stroke-width="2" stroke-dasharray="4,2"/>
+          <text x="205" y="202" font-size="10" fill="#57606a">FCF &gt;$90B / year</text>
+        </svg>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:12px;margin-top:4px;">
+        <div style="background:#f7f8fa;border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px;">
+          <div style="font-size:11px;font-weight:700;color:#57606a;text-transform:uppercase;letter-spacing:.05em;">Revenue CAGR</div>
+          <div style="font-size:20px;font-weight:800;color:#0f172a;margin-top:4px;">4–5%</div>
+          <div style="font-size:12px;color:#16a34a;">Services 10–12% · iPhone 2–3%</div>
+        </div>
+        <div style="background:#f7f8fa;border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px;">
+          <div style="font-size:11px;font-weight:700;color:#57606a;text-transform:uppercase;letter-spacing:.05em;">EPS CAGR</div>
+          <div style="font-size:20px;font-weight:800;color:#0f172a;margin-top:4px;">6–7%</div>
+          <div style="font-size:12px;color:#16a34a;">Margin expansion + share buybacks</div>
+        </div>
+        <div style="background:#f7f8fa;border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px;">
+          <div style="font-size:11px;font-weight:700;color:#57606a;text-transform:uppercase;letter-spacing:.05em;">Annual Free Cash Flow</div>
+          <div style="font-size:20px;font-weight:800;color:#0f172a;margin-top:4px;">&gt;$90B</div>
+          <div style="font-size:12px;color:#16a34a;">Dividends + buybacks + AR/VR M&amp;A</div>
+        </div>
+        <div style="background:#f7f8fa;border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px;">
+          <div style="font-size:11px;font-weight:700;color:#57606a;text-transform:uppercase;letter-spacing:.05em;">Implied Ann. Return</div>
+          <div style="font-size:20px;font-weight:800;color:#0f172a;margin-top:4px;">7–8%</div>
+          <div style="font-size:12px;color:#16a34a;">20% upside to $210 + dividend</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 8. Final Recommendation ── -->
+    <div class="panel">
+      <div class="panel-title">8 · Final Recommendation — IBM Granite Model</div>
+
+      <div class="rec-banner">
+        <div class="rec-verdict">BUY<span>Medium Risk · Long-Term</span></div>
+        <div class="rec-body">
+          <h3>Apple Inc. (AAPL) — Recommended: BUY</h3>
+          <p>Apple combines a resilient, high-margin services franchise with a world-class brand and ample cash flow generation. The current price of <strong>$175</strong> reflects a modest discount to the analyst median target of <strong>$210</strong>, offering ~20% upside. Strong EPS growth trajectory (6–7% CAGR), robust free cash flow (&gt;$90B/yr), and continued services expansion make AAPL well-suited for a <strong>medium-risk, long-term capital-appreciation</strong> objective. The dividend (0.55%), though modest, grows ~10% annually.</p>
+          <div class="rec-meta">
+            <div class="rec-meta-item"><strong>Target Price</strong> <span>$210 ≈ ₹17,300</span></div>
+            <div class="rec-meta-item"><strong>Stop-Loss</strong> <span>$172 ≈ ₹14,276</span></div>
+            <div class="rec-meta-item"><strong>Horizon</strong> <span>≥ 5 Years</span></div>
+            <div class="rec-meta-item"><strong>Confidence</strong> <span style="color:#16a34a;font-weight:700;">87%</span></div>
+            <div class="rec-meta-item"><strong>Analyst Buy Rating</strong> <span style="color:#16a34a;font-weight:700;">70% (21 of 30)</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-title" style="margin-top:4px;">Investment Plan for ₹1,00,000</div>
+      <div class="plan-grid">
+        <div class="plan-card">
+          <span class="plan-step">Step 1</span>
+          <span class="plan-action">Currency Conversion</span>
+          <span class="plan-detail">₹1,00,000 → ~US$1,200 at ₹83 / USD exchange rate.</span>
+        </div>
+        <div class="plan-card">
+          <span class="plan-step">Step 2</span>
+          <span class="plan-action">Shares to Purchase</span>
+          <span class="plan-detail">At $175/share → ~6–7 shares (US$1,050–$1,225).</span>
+        </div>
+        <div class="plan-card">
+          <span class="plan-step">Step 3</span>
+          <span class="plan-action">Cost Basis</span>
+          <span class="plan-detail">≈ ₹87,000–₹1,01,000 including brokerage charges.</span>
+        </div>
+        <div class="plan-card">
+          <span class="plan-step">Step 4</span>
+          <span class="plan-action">Holding Horizon</span>
+          <span class="plan-detail">≥ 5 years to capture EPS compounding and services growth.</span>
+        </div>
+        <div class="plan-card">
+          <span class="plan-step">Monitor</span>
+          <span class="plan-action">Exit Triggers</span>
+          <span class="plan-detail">• iPhone sales decline &gt;10% YoY<br>• Major regulatory penalties<br>• P/E &lt;20× with deteriorating margins</span>
+        </div>
+      </div>
+
+      <div class="disclaimer">
+        <strong>Disclaimer:</strong> The analysis, ratios, and forecasts above are based on publicly available data and AI-generated modelling as of Q4 FY2023. They are <strong>not</strong> a substitute for professional financial advice. This report is <strong>AI-generated for educational purposes only</strong>. Please consult a certified financial advisor and conduct your own due diligence before making any investment decisions.
+      </div>
+    </div>
+
+    <!-- ── Agent Chat ── -->
+    <div class="chat-panel">
+      <div class="chat-panel-header">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        Ask the Investment Analyst Agent
+        <span class="badge">IBM WatsonX Orchestrate</span>
+      </div>
+      <div id="root"></div>
+    </div>
+
+  </div><!-- /page-body -->
+
+  <footer>
+    <span>Sequential Task Investment Analyst Agent &mdash; Built on IBM WatsonX Orchestrate &amp; IBM Granite Models</span>
+    <br><span style="color:#94a3b8;font-size:11px;margin-top:3px;display:block;">Made with IBM Bob</span>
+  </footer>
+
+  <!-- WatsonX Orchestrate Agent Embed -->
+  <script>
+    window.wxOConfiguration = {
+      orchestrationID: "ce637d3330c349148737c8ed41220560_2afd70b6-1ae8-4d38-b497-1e294251d228",
+      hostURL: "https://au-syd.watson-orchestrate.cloud.ibm.com",
+      rootElementID: "root",
+      deploymentPlatform: "ibmcloud",
+      crn: "crn:v1:bluemix:public:watsonx-orchestrate:au-syd:a/ce637d3330c349148737c8ed41220560:2afd70b6-1ae8-4d38-b497-1e294251d228::",
+      chatOptions: {
+        agentId: "05387592-cf09-45c2-8f1d-8da053b46044"
+      }
+    };
+    setTimeout(function () {
+      var script = document.createElement('script');
+      script.src = window.wxOConfiguration.hostURL + '/wxochat/wxoLoader.js?embed=true';
+      script.addEventListener('load', function () {
+        wxoLoader.init();
+      });
+      document.head.appendChild(script);
+    }, 0);
+  </script>
+
+</body>
+</html>
